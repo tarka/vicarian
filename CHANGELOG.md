@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.3](https://github.com/tarka/vicarian/compare/v0.8.2...v0.8.3) - 2026-12-04
 
+This version preferences P-384 in certificate requests via instant-acme.
+
 ### <!-- 7 -->Testing
 
 - Additional HTTP tests.

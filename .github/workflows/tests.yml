@@ -3,7 +3,7 @@ name: "Tests"
 on: [push]
 
 jobs:
-  linux:
+  tests:
     runs-on: ubuntu-latest
     env:
       RUST_LOG: "debug"
@@ -15,7 +15,7 @@ jobs:
       - name: Run tests
         run: cargo test --workspace
 
-  linux:
+  release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

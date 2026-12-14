@@ -12,8 +12,10 @@ use crate::certutils::TEST_CERTS;
 use crate::proxyutils::ProxyBuilder;
 
 fn test_connector() -> Connector {
-    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    let config = ClientConfig::builder()
+    let provider = rustls::crypto::aws_lc_rs::default_provider();
+    let versions = rustls::DEFAULT_VERSIONS;
+    let config = ClientConfig::builder_with_provider(provider.into())
+        .with_protocol_versions(versions).expect("Failed to load Rustls protocol versions")
         .with_root_certificates(TEST_CERTS.caroot.store.clone())
         .with_no_client_auth();
     Connector::Rustls(Arc::new(config))

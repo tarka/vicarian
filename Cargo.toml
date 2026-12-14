@@ -20,17 +20,17 @@ async-trait = "0.1.92"
 bytes = "1.12.2"
 camino = { version = "1.2.6", features = ["serde1"] }
 clap = { version = "4.6.10", features = ["derive"] }
-dnsclient = "0.2.3"
+dnsclient = "0.2.4"
 fastrand = "2.5.0"
 futures = "0.3.34"
 futures-lite = "2.7.0"
-hcl-rs = "0.20.0"
+hcl-rs = "0.20.2"
 http = "1.6.0"
 http-body-util = "0.1.5"
 http-serde = "2.1.1"
-hyper = "1.13.0"
+hyper = "1.13.1"
 instant-acme = "0.8.6"
-itertools = "0.15.0"
+itertools = "0.16.0"
 metrics = "0.25.1"
 metrics-exporter-prometheus = { version = "0.19.0", default-features = false, features = ["tokio", "tracing"] }
 nix = { version = "0.32.0", features = ["net", "resource"] }
@@ -40,16 +40,16 @@ pingora-core = { version = "0.9.1", features = ["rustls"] }
 pingora-http = "0.9.1"
 pingora-proxy = "0.9.1"
 pingora-rustls = "0.9.1"
-psl = "2.1.271"
-rustls = "0.23.48"
-serde = { version = "1.0.229", features = ["derive"] }
+psl = "2.1.278"
+rustls = "0.23.49"
+serde = { version = "1.0.230", features = ["derive"] }
 serde_default_utils = { version = "0.3.2", features = ["inline"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 static-web-server = { version = "3.0.0-beta.5", default-features = false, features = ["compression", "directory-listing", "fallback-page"] }
 strum_macros = "0.28.0"
 thiserror = "2.0.21"
 time = { version = "0.3.55", features = ["local-offset"] }
-tokio = { version = "1.54.1", features = ["macros", "rt", "sync", "fs"] }
+tokio = { version = "1.54.2", features = ["macros", "rt", "sync", "fs"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 unicase = "2.10.0"
@@ -64,7 +64,7 @@ integration_tests = []
 fslock = "0.2.1"
 nix = { version = "0.32.0", features = ["process", "signal", "term"] }
 pem = "4.0.0"
-rcgen = { version = "0.14.10", features = ["x509-parser"] }
+rcgen = { version = "0.14.12", features = ["x509-parser"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["http2", "rustls"] }
 sealed_test = "1.1.0"
 serial_test = "4.0.1"
@@ -81,7 +81,11 @@ overflow-checks = true
 lto = "fat"
 codegen-units = 1
 
+[lints.rust]
+warnings = "deny"
+
 [lints.clippy]
+all = "deny"
 unused_unit = "allow"
 
 [package.metadata.deb]

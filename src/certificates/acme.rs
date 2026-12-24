@@ -1,5 +1,10 @@
 use std::{
-    collections::HashMap, fs::create_dir_all, iter, net::SocketAddr, sync::{Arc, RwLock},
+    collections::HashMap,
+    fs::DirBuilder,
+    iter,
+    net::SocketAddr,
+    os::unix::fs::DirBuilderExt,
+    sync::{Arc, RwLock},
 };
 
 use anyhow::{Context, Error, Result, anyhow, bail};
@@ -22,7 +27,10 @@ use tracing::{debug, error, info, warn};
 use zone_update::{RecordType, async_impl::AsyncDnsProvider};
 
 use crate::{
-    RunContext, certificates::{HostCertificate, store::CertStore}, config::{AcmeChallenge, AcmeProfile, Config, DnsProvider, TlsAcmeConfig, TlsConfig, Vhost}, metrics::{
+    RunContext,
+    certificates::{HostCertificate, store::CertStore},
+    config::{AcmeChallenge, AcmeProfile, Config, DnsProvider, TlsAcmeConfig, TlsConfig, Vhost},
+    metrics::{
         METRIC_ACME_NEXT_RENEWAL_TIMESTAMP_SECS, METRIC_ACME_RENEW_ERROR_TOTAL,
         METRIC_ACME_RENEW_SUCCESS_TOTAL,
     },
@@ -109,7 +117,10 @@ impl AcmeHost {
         let cert_dir = cert_base
             .join(&cert_fname);
         info!("Creating ACME certificate dir {cert_dir}");
-        create_dir_all(&cert_dir)
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&cert_dir)
             .context(format!("Error creating directory {cert_dir}"))?;
 
         // Cert/key in .../example.com/example.com.{key,crt}
@@ -122,7 +133,10 @@ impl AcmeHost {
         let contact = aconf.contact.clone();
         let contact_dir = cert_base
             .join(&contact);
-        create_dir_all(&contact_dir)
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&contact_dir)
             .context(format!("Error creating directory {contact_dir}"))?;
 
         // Contact creds in .../my.email@example.com/my.email@example.com.conf
@@ -482,7 +496,14 @@ impl AcmeRuntime {
 
             info!("Saving account credentials for {}", acme_host.contact);
             let creds_str = serde_json::to_vec(&credentials)?;
-            let mut fd = File::create(&acme_host.contactfile).await?;
+            let mut fd = File::options()
+                .mode(0o600)
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .open(&acme_host.contactfile)
+                .await?;
+
             fd.write_all(&creds_str).await?;
 
             account

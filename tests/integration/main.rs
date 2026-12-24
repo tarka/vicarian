@@ -3,6 +3,7 @@
 #[path = "../utils/proxy.rs"]
 mod proxyutils;
 use proxyutils::certs as certutils;
+mod acme_permissions;
 mod static_files;
 mod sse;
 mod websockets;

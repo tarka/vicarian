@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.5](https://github.com/tarka/vicarian/compare/v0.8.4...v0.8.5) - 2026-12-24
+
+### <!-- 2 -->Bug Fixes
+
+- Don't pass the Authorization header to the backend if we've already check.
+- Remove some leaky logging.
+- Create ACME directory and files with correct permissions.
+
+### <!-- 7 -->Testing
+
+- Add tests of ACME file permissions.
+
+### <!-- 8 -->Miscellaneous Tasks
+
+- Dependency update
+- Bump dependencies and update deprecated rustls API usage.
+
 ## [0.8.4](https://github.com/tarka/vicarian/compare/v0.8.3...v0.8.4) - 2026-12-04
 
 ### <!-- 8 -->Miscellaneous Tasks

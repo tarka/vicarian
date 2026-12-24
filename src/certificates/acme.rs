@@ -520,7 +520,7 @@ impl AcmeRuntime {
                 let txt_fqdn = format!("{txt_name}.{}", acme_host.domain);
                 let token = challenge.key_authorization().dns_value();
 
-                info!("Creating TXT: {} -> {}", txt_name, token);
+                info!("Creating TXT record: {txt_name}");
                 let dns_client = get_dns_client(acme_host, provider);
                 dns_client.create_txt_record(&txt_name, &token).await?;
 
@@ -533,7 +533,7 @@ impl AcmeRuntime {
                     key_auth: challenge.key_authorization().as_str().to_string(),
                 };
 
-                info!("Storing HTTP-01 challenge: {} -> {:?}", fqdn, tokens);
+                info!("Storing HTTP-01 challenge for {fqdn}");
                 self.challenges.rcu(|curr| {
                     let mut updated = (**curr).clone();
                     updated.insert(fqdn.clone(), tokens.clone());

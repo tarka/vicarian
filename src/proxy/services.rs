@@ -240,7 +240,7 @@ impl ProxyHttp for Vicarian {
             .routed;
 
         let upstream = backend_to_proxy(&routed.backend)
-            .or_err_with(E500, || format!("Unexpected backend: {:?}", routed.backend))?;
+            .or_err_with(E500, || format!("Unexpected backend: {}", routed.backend.path))?;
 
         if routed.backend.path != "/" && ! upstream.url.path().starts_with(&routed.backend.path) {
             debug!("Modifying {} for context {}", upstream_request.uri, routed.backend.path);

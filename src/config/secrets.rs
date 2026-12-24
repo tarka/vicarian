@@ -12,7 +12,6 @@ use camino::Utf8Path;
 // secret-extraction vulns), but currently these are cloned in various
 // places so this isn't practical.
 pub fn read_secret(file: &Utf8Path, name: &str) -> Result<String> {
-    println!("PWD: {:?}", std::env::current_dir());
     let contents = std::fs::read(file)?;
 
     for line in contents.split(|&c| c == b'\n') {

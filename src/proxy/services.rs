@@ -175,16 +175,20 @@ impl ProxyHttp for Vicarian {
         };
 
         if let Some(key) = &routed.backend.auth_key {
-            let auth = session.req_header().headers.get(AUTHORIZATION)
-                .or_err(E401, "Failed to fetch Authorization header")?
-                .to_str()
-                .or_err(E401, "Failed to read Authorization key")?;
+            {
+                let auth = session.req_header().headers.get(AUTHORIZATION)
+                    .or_err(E401, "Failed to fetch Authorization header")?
+                    .to_str()
+                    .or_err(E401, "Failed to read Authorization key")?;
 
-            let expected = format!("Bearer {key}");
-            if auth != expected {
-                counter!(METRIC_AUTH_INVALID_TOTAL).increment(1);
-                return Err(pingora_core::Error::explain(E401, "Invalid Authorization header"))
+                let expected = format!("Bearer {key}");
+                if auth != expected {
+                    counter!(METRIC_AUTH_INVALID_TOTAL).increment(1);
+                    return Err(pingora_core::Error::explain(E401, "Invalid Authorization header"))
+                }
             }
+            // Do not pass to upstream if used here.
+            session.req_header_mut().remove_header(&AUTHORIZATION);
 
             counter!(METRIC_AUTH_VALID_TOTAL).increment(1);
             info!("Valid auth received for {:?}", routed.backend.path);

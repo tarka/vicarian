@@ -407,6 +407,51 @@ async fn test_auth_valid() {
     assert!(response.text().await.unwrap().contains("vicarian_metrics_scrape_total"));
 }
 
+#[tokio::test]
+async fn test_auth_key_not_forwarded_to_upstream() {
+    let backend_server = mock_server().await.unwrap();
+    let proxy = ProxyBuilder::new().await
+        .with_simple_config("example_com_auth_proxy")
+        .with_mock_servers(&[&backend_server])
+        .run().await.unwrap();
+
+    Mock::given(method("GET"))
+        .and(path("/status"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("OK"))
+        .mount(&backend_server).await;
+
+    let example_com = format!("127.0.0.1:{}", proxy.tls_port).parse().unwrap();
+    let root_cert = TEST_CERTS.caroot.reqcert.clone();
+    let client = Client::builder()
+        .resolve("www.example.com", example_com)
+        .add_root_certificate(root_cert)
+        .build().unwrap();
+
+    let response = client.get(format!("https://www.example.com:{}/status", proxy.tls_port))
+        .header(AUTHORIZATION, "Bearer my_auth_key")
+        .header("X-Custom", "kept")
+        .send().await.unwrap();
+    assert_eq!(200, response.status().as_u16());
+
+    let received = backend_server.received_requests().await.unwrap();
+    assert_eq!(1, received.len());
+    assert!(
+        received[0].headers.get(AUTHORIZATION).is_none(),
+        "Authorization header must not be forwarded to the upstream"
+    );
+    assert_eq!(
+        received[0].headers.get("X-Custom").unwrap().to_str().unwrap(),
+        "kept"
+    );
+
+    // Invalid keys are still rejected before proxying.
+    let response = client.get(format!("https://www.example.com:{}/status", proxy.tls_port))
+        .header(AUTHORIZATION, "Bearer wrong_key")
+        .send().await.unwrap();
+    assert_eq!(401, response.status().as_u16());
+    assert_eq!(1, backend_server.received_requests().await.unwrap().len());
+}
+
 
 #[tokio::test]
 async fn test_auth_invalid() {

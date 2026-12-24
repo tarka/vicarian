@@ -186,6 +186,9 @@ impl ProxyHttp for Vicarian {
                 return Err(pingora_core::Error::explain(E401, "Invalid Authorization header"))
             }
 
+            // Do not pass to upstream if used here.
+            session.req_header_mut().remove_header(&AUTHORIZATION);
+
             counter!(METRIC_AUTH_VALID_TOTAL).increment(1);
             info!("Valid auth received for {:?}", routed.backend.path);
         }

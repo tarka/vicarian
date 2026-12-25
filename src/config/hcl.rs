@@ -100,6 +100,12 @@ impl Config {
 
         Ok(config)
     }
+
+    pub fn all_hosts(&self) -> Vec<&str> {
+        self.vhosts.iter()
+            .map(|vh| vh.hostname.as_str())
+            .collect()
+    }
 }
 
 impl ValidateSanitise for Config {

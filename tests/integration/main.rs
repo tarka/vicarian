@@ -29,16 +29,18 @@ async fn test_redirect_http() {
         .run().await.unwrap();
 
     // Look for a redirect from the non-TLS port.
+    let example_com = format!("127.0.0.1:{}", proxy.tls_port).parse().unwrap();
     let ready = Client::builder()
         .redirect(redirect::Policy::none())
+        .resolve("www.example.com", example_com)
         .build().unwrap()
-        .get(format!("http://localhost:{}/status", proxy.insecure_port))
+        .get(format!("http://www.example.com:{}/status", proxy.insecure_port))
         .send().await.unwrap();
 
     assert_eq!(301, ready.status().as_u16());
     let loc = ready.headers().get("Location").unwrap()
         .to_str().unwrap().to_string();
-    let tls = format!("https://localhost:{}/status", proxy.tls_port);
+    let tls = format!("https://www.example.com:{}/status", proxy.tls_port);
     assert_eq!(tls, loc);
 }
 
@@ -587,17 +589,86 @@ async fn test_http_to_https_redirect_preserves_path_and_query() {
         .with_simple_config("example_com_simple")
         .run().await.unwrap();
 
+    let example_com = format!("127.0.0.1:{}", proxy.tls_port).parse().unwrap();
     let ready = Client::builder()
         .redirect(redirect::Policy::none())
+        .resolve("www.example.com", example_com)
         .build().unwrap()
-        .get(format!("http://localhost:{}/foo/bar?baz=qux", proxy.insecure_port))
+        .get(format!("http://www.example.com:{}/foo/bar?baz=qux", proxy.insecure_port))
         .send().await.unwrap();
 
     assert_eq!(301, ready.status().as_u16());
     let loc = ready.headers().get("Location").unwrap()
         .to_str().unwrap().to_string();
-    let expected_tls = format!("https://localhost:{}/foo/bar?baz=qux", proxy.tls_port);
+    let expected_tls = format!("https://www.example.com:{}/foo/bar?baz=qux", proxy.tls_port);
     assert_eq!(expected_tls, loc);
+}
+
+#[tokio::test]
+async fn test_redirect_configured_host_preserves_path_and_query() {
+    let proxy = ProxyBuilder::new().await
+        .with_simple_config("example_com_simple")
+        .run().await.unwrap();
+
+    let response = Client::builder()
+        .redirect(redirect::Policy::none())
+        .build().unwrap()
+        .get(format!("http://localhost:{}/foo/bar?baz=qux", proxy.insecure_port))
+        .header(HOST, format!("www.example.com:{}", proxy.insecure_port))
+        .send().await.unwrap();
+
+    assert_eq!(301, response.status().as_u16());
+    let expected_tls = format!("https://www.example.com:{}/foo/bar?baz=qux", proxy.tls_port);
+    assert_eq!(expected_tls, response.headers().get(LOCATION).unwrap().to_str().unwrap());
+}
+
+#[tokio::test]
+async fn test_redirect_rejects_unknown_host() {
+    let proxy = ProxyBuilder::new().await
+        .with_simple_config("example_com_simple")
+        .run().await.unwrap();
+
+    let response = Client::builder()
+        .redirect(redirect::Policy::none())
+        .build().unwrap()
+        .get(format!("http://localhost:{}/secret?token=1", proxy.insecure_port))
+        .header(HOST, "attacker.example")
+        .send().await.unwrap();
+
+    // An unconfigured Host must not produce an open redirect.
+    assert_ne!(
+        301,
+        response.status().as_u16(),
+        "unexpected redirect to {:?}",
+        response.headers().get(LOCATION)
+    );
+    if let Some(location) = response.headers().get(LOCATION) {
+        assert!(!location.to_str().unwrap().contains("attacker.example"));
+    }
+}
+
+#[tokio::test]
+async fn test_redirect_malformed_host_returns_bad_request() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let proxy = ProxyBuilder::new().await
+        .with_simple_config("example_com_simple")
+        .run().await.unwrap();
+
+    let mut stream = tokio::net::TcpStream::connect(format!("127.0.0.1:{}", proxy.insecure_port))
+        .await.unwrap();
+    stream
+        .write_all(b"GET /foo HTTP/1.1\r\nHost: not a valid host\r\n\r\n")
+        .await.unwrap();
+
+    let mut buf = vec![0u8; 1024];
+    let n = stream.read(&mut buf).await.unwrap();
+    let response = String::from_utf8_lossy(&buf[..n]);
+
+    assert!(
+        response.starts_with("HTTP/1.1 400 Bad Request"),
+        "expected a 400 response rather than a dropped connection, got: {response:?}"
+    );
 }
 
 #[tokio::test]

@@ -99,7 +99,7 @@ pub fn run_indefinitely(cert_runtime: Arc<CertificateRuntime>, context: Arc<RunC
     pingora_server.add_service(vicarian_service);
 
 
-    let redirector = CleartextHandler::new(cert_runtime.acme().clone(), context.config.listen.tls_port);
+    let redirector = CleartextHandler::new(cert_runtime.acme().clone(), context.clone());
     let mut cleartext_service = Service::new("HTTP->HTTPS Redirector".to_string(), redirector);
 
     for addr in &context.config.listen.addrs {

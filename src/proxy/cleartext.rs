@@ -7,11 +7,10 @@ use http::{
 };
 use metrics::counter;
 use pingora_core::{apps::http_app::ServeHttp, protocols::http::ServerSession};
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
 
 use crate::{
-    certificates::acme::AcmeRuntime,
-    metrics::{
+    RunContext, certificates::acme::AcmeRuntime, metrics::{
         METRIC_ACME_HTTP01_ENDPOINT_TOTAL, METRIC_ACME_HTTP01_NOTFOUND_TOTAL,
         METRIC_HTTP_REDIRECTS_TOTAL,
         METRIC_HTTP_REQUESTS_TOTAL,
@@ -23,14 +22,13 @@ const REDIRECT_BODY: &[u8] = "<html><body>301 Moved Permanently</body></html>".a
 const ACME_HTTP01_PREFIX: &str = "/.well-known/acme-challenge/";
 const TOKEN_NOT_FOUND: &[u8] = "<html><body>ACME token not found in request path</body></html>".as_bytes();
 
-
-pub(crate) fn rewrite_port(host: &str, newport: &str) -> String {
+pub(crate) fn rewrite_port(host: &str, newport: &str) -> (String, String) {
     if let Ok(auth) = Authority::try_from(host)
         && auth.port().is_some()
     {
-        return format!("{}:{}", auth.host(), newport);
+        return (auth.host().to_string(), format!("{}:{}", auth.host(), newport))
     }
-    host.to_string()
+    (host.to_string(), host.to_string())
 }
 
 fn token_not_found() -> Response<Vec<u8>> {
@@ -54,14 +52,17 @@ fn bad_request(msg: &str) -> Response<Vec<u8>> {
 
 pub struct CleartextHandler {
     acme: Arc<AcmeRuntime>,
+    context: Arc<RunContext>,
     port: String,
 }
 
 impl CleartextHandler {
-    pub fn new(acme: Arc<AcmeRuntime>, tls_port: u16) -> Self {
+    pub fn new(acme: Arc<AcmeRuntime>, context: Arc<RunContext>) -> Self {
+        let port  = context.config.listen.tls_port.to_string();
         Self {
             acme,
-            port: tls_port.to_string()
+            context,
+            port,
         }
     }
 }
@@ -77,10 +78,16 @@ impl CleartextHandler {
         let Ok(host) = host_header.to_str() else {
             return bad_request("Invalid Host header");
         };
+
         let path = session.req_header().uri.clone();
 
         // Uri::Authority doesn't allow port overrides, so mangle the string
-        let new_host = rewrite_port(host, &self.port);
+        let (req_host, new_host) = rewrite_port(host, &self.port);
+
+        if !self.context.config.all_hosts().contains(&req_host.as_str()) {
+            warn!("400: Unknown hostname in cleartext: {host}");
+            return bad_request("Not a valid hostname");
+        }
 
         // TODO: `host` may not be full authority (i.e. including
         // uname:pw section). Does it matter?

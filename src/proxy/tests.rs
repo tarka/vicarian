@@ -67,9 +67,9 @@ fn test_uri_rewrite() -> Result<()> {
 #[test]
 fn test_host_port_rewrite() -> Result<()> {
     let replaced = rewrite_port("example.com:8080", "8443");
-    assert_eq!("example.com:8443", replaced);
+    assert_eq!("example.com:8443", replaced.1);
     let replaced = rewrite_port("example.com", "8443");
-    assert_eq!("example.com", replaced);
+    assert_eq!("example.com", replaced.1);
     Ok(())
 }
 
@@ -351,10 +351,10 @@ fn test_router_path_traversal() -> Result<()> {
 #[test]
 fn test_rewrite_port_ipv6() -> Result<()> {
     let replaced = rewrite_port("[::1]:8080", "443");
-    assert_eq!("[::1]:443", replaced);
+    assert_eq!("[::1]:443", replaced.1);
 
     let replaced = rewrite_port("[::1]", "443");
-    assert_eq!("[::1]", replaced);
+    assert_eq!("[::1]", replaced.1);
 
     Ok(())
 }
@@ -362,10 +362,10 @@ fn test_rewrite_port_ipv6() -> Result<()> {
 #[test]
 fn test_rewrite_port_edge_cases() -> Result<()> {
     let replaced = rewrite_port("a:b:c", "80");
-    assert_eq!("a:b:c", replaced);
+    assert_eq!("a:b:c", replaced.1);
 
     let replaced = rewrite_port("", "80");
-    assert_eq!("", replaced);
+    assert_eq!("", replaced.1);
 
     Ok(())
 }

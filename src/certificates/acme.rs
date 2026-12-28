@@ -9,7 +9,7 @@ use std::{
 
 use anyhow::{Context, Error, Result, anyhow, bail};
 use arc_swap::ArcSwap;
-use camino::Utf8PathBuf;
+use camino::{Utf8Path, Utf8PathBuf};
 use dnsclient::{UpstreamServer, r#async::DNSClient};
 use futures_lite::{StreamExt, stream};
 use instant_acme::{
@@ -20,7 +20,7 @@ use itertools::Itertools;
 use metrics::{counter, gauge};
 use time::{Duration, OffsetDateTime, UtcOffset};
 use tokio::{
-    fs::{self, File, read_to_string},
+    fs::{File, read_to_string},
     io::AsyncWriteExt,
 };
 use tracing::{debug, error, info, warn};
@@ -117,10 +117,7 @@ impl AcmeHost {
         let cert_dir = cert_base
             .join(&cert_fname);
         info!("Creating ACME certificate dir {cert_dir}");
-        DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&cert_dir)
+        mkdir(&cert_dir)
             .context(format!("Error creating directory {cert_dir}"))?;
 
         // Cert/key in .../example.com/example.com.{key,crt}
@@ -133,10 +130,7 @@ impl AcmeHost {
         let contact = aconf.contact.clone();
         let contact_dir = cert_base
             .join(&contact);
-        DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&contact_dir)
+        mkdir(&contact_dir)
             .context(format!("Error creating directory {contact_dir}"))?;
 
         // Contact creds in .../my.email@example.com/my.email@example.com.conf
@@ -398,9 +392,9 @@ impl AcmeRuntime {
         debug!("====== Cert Chain ======\n{}", pem_certificate.cert_chain);
 
         info!("Writing certificate and key");
-        fs::write(&acme_host.keyfile, pem_certificate.private_key.as_bytes()).await
+        write_file(&acme_host.keyfile, pem_certificate.private_key.as_bytes()).await
             .context(format!("Failed to write keyfile {}", acme_host.keyfile))?;
-        fs::write(&acme_host.certfile, pem_certificate.cert_chain.as_bytes()).await
+        write_file(&acme_host.certfile, pem_certificate.cert_chain.as_bytes()).await
             .context(format!("Failed to write certfile {}", acme_host.certfile))?;
 
         info!("Loading new certificate");
@@ -496,15 +490,8 @@ impl AcmeRuntime {
 
             info!("Saving account credentials for {}", acme_host.contact);
             let creds_str = serde_json::to_vec(&credentials)?;
-            let mut fd = File::options()
-                .mode(0o600)
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .open(&acme_host.contactfile)
-                .await?;
 
-            fd.write_all(&creds_str).await?;
+            write_file(&acme_host.contactfile, &creds_str).await?;
 
             account
         };
@@ -646,4 +633,23 @@ async fn wait_for_dns(txt_fqdn: &str, token: &str) -> Result<()> {
     }
 
     Err(anyhow!("Failed to find record {txt_fqdn} in public DNS"))
+}
+
+fn mkdir(path: &Utf8Path) -> Result<()> {
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(path)
+        .context(format!("Error creating directory {path}"))
+}
+
+async fn write_file(path: &Utf8Path, data: &[u8]) -> Result<()> {
+    File::options()
+        .mode(0o600)
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(path).await?
+        .write_all(data).await?;
+    Ok(())
 }
